@@ -1,0 +1,24 @@
+<Window x:Class="SidebarDiagnostics.Views.SidebarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sidebar Diagnostics"
+        Width="250" Height="800"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        FontFamily="{StaticResource UiFont}"
+        Foreground="{StaticResource PrimaryTextBrush}"
+        TextOptions.TextFormattingMode="Ideal"
+        UseLayoutRounding="True">
+    <Border Background="{Binding Background}">
+        <ScrollViewer VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Focusable="False"
+                      PanningMode="VerticalOnly">
+            <ItemsControl ItemsSource="{Binding Sections}" Margin="10,8,10,2" Focusable="False" />
+        </ScrollViewer>
+    </Border>
+</Window>

@@ -1,0 +1,212 @@
+<Window x:Class="SidebarDiagnostics.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sidebar Diagnostics – Einstellungen"
+        ThemeMode="Dark"
+        Width="560" Height="720" MinWidth="480" MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/Assets/app.ico">
+    <Window.Resources>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,18,0,8" />
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style x:Key="Row" TargetType="Grid">
+            <Setter Property="Margin" Value="0,4" />
+        </Style>
+        <Style x:Key="SliderValue" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="MinWidth" Value="52" />
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,6,24,20">
+
+                <!-- Position -->
+                <TextBlock Text="Position" Style="{StaticResource Heading}" />
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Bildschirmseite" Style="{StaticResource RowLabel}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Edges}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Settings.Edge}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Bildschirm" Style="{StaticResource RowLabel}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Monitors}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding MonitorChoice}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Breite" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="WidthSlider" Grid.Column="1" Minimum="180" Maximum="420" TickFrequency="10"
+                            IsSnapToTickEnabled="True" Value="{Binding Settings.Width}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=WidthSlider, StringFormat={}{0:0} px}" />
+                </Grid>
+                <CheckBox Content="Bildschirmplatz reservieren (Fenster werden nicht überdeckt)"
+                          IsChecked="{Binding Settings.ReserveScreenSpace}" Margin="0,6,0,0" />
+                <CheckBox Content="Immer im Vordergrund" IsChecked="{Binding Settings.AlwaysOnTop}" Margin="0,4,0,0" />
+                <CheckBox Content="Mausklicks durchlassen (Menü dann nur über das Tray-Symbol)"
+                          IsChecked="{Binding Settings.ClickThrough}" Margin="0,4,0,0" />
+
+                <!-- Appearance -->
+                <TextBlock Text="Darstellung" Style="{StaticResource Heading}" />
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Hintergrund-Deckkraft" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="5"
+                            IsSnapToTickEnabled="True" Value="{Binding OpacityPercent}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:0} %}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Aktualisierung" Style="{StaticResource RowLabel}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Intervals}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Settings.UpdateIntervalMs}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Verlauf" Style="{StaticResource RowLabel}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding HistoryLengths}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Settings.HistoryLength}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Temperatureinheit" Style="{StaticResource RowLabel}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding TemperatureUnits}" DisplayMemberPath="Label"
+                              SelectedValuePath="Value" SelectedValue="{Binding Settings.UseFahrenheit}" />
+                </Grid>
+                <CheckBox Content="Sekunden in der Uhrzeit anzeigen" IsChecked="{Binding Settings.ShowSeconds}" Margin="0,6,0,0" />
+                <CheckBox Content="Last je CPU-Kern anzeigen" IsChecked="{Binding Settings.ShowCoreLoads}" Margin="0,4,0,0" />
+
+                <!-- Sections -->
+                <TextBlock Text="Bereiche" Style="{StaticResource Heading}" />
+                <TextBlock Text="Häkchen blendet einen Bereich ein, die Pfeile ändern die Reihenfolge."
+                           Opacity="0.7" Margin="0,0,0,8" TextWrapping="Wrap" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox x:Name="SectionList" ItemsSource="{Binding Sections}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding DisplayName}" IsChecked="{Binding Enabled}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Top">
+                        <Button Content="▲" ToolTip="Nach oben" Width="40" Click="OnMoveUp" />
+                        <Button Content="▼" ToolTip="Nach unten" Width="40" Margin="0,6,0,0" Click="OnMoveDown" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Warnings -->
+                <TextBlock Text="Warnschwellen (°C)" Style="{StaticResource Heading}" />
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="CPU – Warnung" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="CpuWarn" Grid.Column="1" Minimum="40" Maximum="105" TickFrequency="1"
+                            IsSnapToTickEnabled="True" Value="{Binding Settings.CpuTempWarning}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=CpuWarn, StringFormat={}{0:0} °C}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="CPU – kritisch" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="CpuCrit" Grid.Column="1" Minimum="40" Maximum="110" TickFrequency="1"
+                            IsSnapToTickEnabled="True" Value="{Binding Settings.CpuTempCritical}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=CpuCrit, StringFormat={}{0:0} °C}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="GPU – Warnung" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="GpuWarn" Grid.Column="1" Minimum="40" Maximum="105" TickFrequency="1"
+                            IsSnapToTickEnabled="True" Value="{Binding Settings.GpuTempWarning}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=GpuWarn, StringFormat={}{0:0} °C}" />
+                </Grid>
+                <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="GPU – kritisch" Style="{StaticResource RowLabel}" />
+                    <Slider x:Name="GpuCrit" Grid.Column="1" Minimum="40" Maximum="110" TickFrequency="1"
+                            IsSnapToTickEnabled="True" Value="{Binding Settings.GpuTempCritical}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource SliderValue}"
+                               Text="{Binding Value, ElementName=GpuCrit, StringFormat={}{0:0} °C}" />
+                </Grid>
+
+                <!-- System -->
+                <TextBlock Text="System" Style="{StaticResource Heading}" />
+                <CheckBox Content="Mit Windows starten" IsChecked="{Binding Autostart}" />
+                <TextBlock Margin="0,10,0,0" Opacity="0.7" TextWrapping="Wrap">
+                    <Run Text="Einstellungen und Protokoll liegen in" />
+                    <Hyperlink Click="OnOpenFolder"><Run Text="%APPDATA%\SidebarDiagnostics" /></Hyperlink><Run Text="." />
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Padding="24,12" BorderThickness="0,1,0,0" BorderBrush="#22FFFFFF">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Abbrechen" MinWidth="110" IsCancel="True" Click="OnCancel" />
+                <Button Content="Speichern" MinWidth="110" Margin="8,0,0,0" IsDefault="True"
+                        Style="{DynamicResource AccentButtonStyle}" Click="OnSave" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
