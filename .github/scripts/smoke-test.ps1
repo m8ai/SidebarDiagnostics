@@ -44,3 +44,4 @@ foreach ($path in $Exe) {
 }
 
 if ($failed.Count -gt 0) { exit 1 }
+exit 0

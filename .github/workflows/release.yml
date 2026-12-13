@@ -42,8 +42,9 @@ jobs:
           dotnet publish $project @common --self-contained false -o out/runtime
           if ($LASTEXITCODE -ne 0) { throw 'Publish (runtime) fehlgeschlagen' }
 
-          # Größer, läuft ohne installiertes .NET.
-          dotnet publish $project @common --self-contained true -p:EnableCompressionInSingleFile=true -o out/standalone
+          # Größer, läuft ohne installiertes .NET. WPF enthält eine C++/CLI-Bibliothek (DirectWriteForwarder),
+          # die nicht direkt aus dem Bundle geladen werden kann, daher wird beim ersten Start alles entpackt.
+          dotnet publish $project @common --self-contained true -p:EnableCompressionInSingleFile=true -p:IncludeAllContentForSelfExtract=true -o out/standalone
           if ($LASTEXITCODE -ne 0) { throw 'Publish (standalone) fehlgeschlagen' }
 
           New-Item -ItemType Directory -Force release | Out-Null
