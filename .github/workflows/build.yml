@@ -32,13 +32,12 @@ jobs:
       - name: Smoke test
         shell: pwsh
         run: |
+          .github/scripts/smoke-test.ps1 -Exe (Resolve-Path publish\SidebarDiagnostics.exe).Path -Seconds 20
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          # Screenshot mit laufender App
           $app = Start-Process -FilePath publish\SidebarDiagnostics.exe -PassThru
-          Start-Sleep -Seconds 20
-
-          $log = Join-Path $env:APPDATA 'SidebarDiagnostics\log.txt'
-          if (Test-Path $log) { Write-Host '--- log.txt ---'; Get-Content $log }
-
-          if ($app.HasExited) { throw "App ist beendet (Exit-Code $($app.ExitCode))." }
+          Start-Sleep -Seconds 15
 
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

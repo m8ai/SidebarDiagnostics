@@ -53,15 +53,7 @@ jobs:
 
       - name: Smoke test
         shell: pwsh
-        run: |
-          foreach ($exe in Get-ChildItem release/*.exe) {
-            $app = Start-Process -FilePath $exe.FullName -PassThru
-            Start-Sleep -Seconds 15
-            if ($app.HasExited) { throw "$($exe.Name) ist beendet (Exit-Code $($app.ExitCode))." }
-            Stop-Process -Id $app.Id -Force
-            Start-Sleep -Seconds 2
-            Write-Host "$($exe.Name) läuft."
-          }
+        run: .github/scripts/smoke-test.ps1 -Exe (Get-ChildItem release/*.exe).FullName
 
       - name: Create release
         shell: pwsh
