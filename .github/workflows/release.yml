@@ -1,13 +1,22 @@
 name: Release
 
-# Ein Tag wie "v0.1.0" pushen: baut beide Varianten, testet sie kurz und erstellt das GitHub-Release.
+# Baut beide Varianten, testet sie kurz und erstellt das GitHub-Release.
+# Start: entweder einen Tag wie "v0.1.0" pushen oder unter Actions → Release → "Run workflow" eine Version eingeben.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version als Tag, z. B. v0.1.0'
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
 jobs:
   release:
@@ -23,7 +32,8 @@ jobs:
       - name: Publish
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
+          if ($env:TAG -notmatch '^v\d+\.\d+\.\d+') { throw "Ungültige Version '$env:TAG' (erwartet z. B. v0.1.0)" }
+          $version = $env:TAG.TrimStart('v')
           $project = 'src/SidebarDiagnostics/SidebarDiagnostics.csproj'
           $common = @('-c', 'Release', '-r', 'win-x64', "-p:Version=$version",
                       '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none')
@@ -80,8 +90,10 @@ jobs:
           Set-Content -Path notes.md -Value $notes -Encoding utf8
 
           $files = (Get-ChildItem release/*.exe).FullName
-          gh release create '${{ github.ref_name }}' @files `
-            --title "Sidebar Diagnostics ${{ github.ref_name }}" `
+          # Bei einem Tag-Push existiert der Tag schon; beim manuellen Start legt gh ihn auf diesem Commit an.
+          $tagArgs = if ('${{ github.event_name }}' -eq 'push') { @('--verify-tag') } else { @('--target', $env:GITHUB_SHA) }
+          gh release create $env:TAG @files `
+            --title "Sidebar Diagnostics $env:TAG" `
             --notes-file notes.md `
-            --verify-tag
+            @tagArgs
           if ($LASTEXITCODE -ne 0) { throw 'Release konnte nicht erstellt werden' }

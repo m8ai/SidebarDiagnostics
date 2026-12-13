@@ -43,7 +43,7 @@ dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj -c Release -r wi
 
 Jeder Push baut außerdem über GitHub Actions eine fertige `.exe` (Artefakt `SidebarDiagnostics-win-x64`).
 
-Ein neues Release entsteht, wenn ein Versions-Tag gepusht wird, z. B. `git tag v0.2.0 && git push origin v0.2.0`. Die Version in `SidebarDiagnostics.csproj` wird dabei aus dem Tag übernommen.
+Ein neues Release entsteht über **Actions → Release → Run workflow** (Version eingeben, z. B. `v0.2.0`) oder durch Pushen eines Versions-Tags. Die Versionsnummer der Exe wird aus dem Tag übernommen.
 
 ## Bedienung
 
