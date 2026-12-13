@@ -19,6 +19,10 @@ Die Leiste dockt links oder rechts an und reserviert auf Wunsch Bildschirmplatz 
 
 Die App startet mit Administratorrechten, weil die Hardware-Sensoren das verlangen.
 
+## Download
+
+Fertige Exe-Dateien gibt es unter [Releases](https://github.com/m8ai/SidebarDiagnostics/releases): eine kleine Variante (braucht die .NET 11 Desktop Runtime) und eine eigenständige Variante ohne .NET-Installation.
+
 ## Bauen und starten
 
 ```powershell
@@ -38,6 +42,8 @@ dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj -c Release -r wi
 ```
 
 Jeder Push baut außerdem über GitHub Actions eine fertige `.exe` (Artefakt `SidebarDiagnostics-win-x64`).
+
+Ein neues Release entsteht, wenn ein Versions-Tag gepusht wird, z. B. `git tag v0.2.0 && git push origin v0.2.0`. Die Version in `SidebarDiagnostics.csproj` wird dabei aus dem Tag übernommen.
 
 ## Bedienung
 

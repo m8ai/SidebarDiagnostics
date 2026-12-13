@@ -1,0 +1,87 @@
+name: Release
+
+# Ein Tag wie "v0.1.0" pushen: baut beide Varianten, testet sie kurz und erstellt das GitHub-Release.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $project = 'src/SidebarDiagnostics/SidebarDiagnostics.csproj'
+          $common = @('-c', 'Release', '-r', 'win-x64', "-p:Version=$version",
+                      '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none')
+
+          # Klein, braucht die .NET 11 Desktop Runtime.
+          dotnet publish $project @common --self-contained false -o out/runtime
+          if ($LASTEXITCODE -ne 0) { throw 'Publish (runtime) fehlgeschlagen' }
+
+          # Größer, läuft ohne installiertes .NET.
+          dotnet publish $project @common --self-contained true -p:EnableCompressionInSingleFile=true -o out/standalone
+          if ($LASTEXITCODE -ne 0) { throw 'Publish (standalone) fehlgeschlagen' }
+
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item out/runtime/SidebarDiagnostics.exe release/SidebarDiagnostics-win-x64.exe
+          Copy-Item out/standalone/SidebarDiagnostics.exe release/SidebarDiagnostics-win-x64-standalone.exe
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem release/*.exe) {
+            $app = Start-Process -FilePath $exe.FullName -PassThru
+            Start-Sleep -Seconds 15
+            if ($app.HasExited) { throw "$($exe.Name) ist beendet (Exit-Code $($app.ExitCode))." }
+            Stop-Process -Id $app.Id -Force
+            Start-Sleep -Seconds 2
+            Write-Host "$($exe.Name) läuft."
+          }
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @'
+          Schlanke Hardware-Seitenleiste für den Windows-Desktop mit Verlaufsgrafiken.
+
+          ## Download
+
+          | Datei | Hinweis |
+          |---|---|
+          | `SidebarDiagnostics-win-x64.exe` | klein, braucht die [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) |
+          | `SidebarDiagnostics-win-x64-standalone.exe` | größer, läuft ohne installiertes .NET |
+
+          Die Exe einfach starten, eine Installation gibt es nicht. Die App fragt nach Administratorrechten, weil die Hardware-Sensoren das verlangen.
+
+          Für **CPU-Temperaturen** wird der Treiber [PawnIO](https://pawnio.eu/) benötigt. Ohne ihn fehlen nur die CPU-Temperaturen.
+
+          ## Inhalt
+
+          - Uhrzeit, CPU (Last, Last je Kern, Temperatur, Takt, Leistung), RAM, GPU (je Karte: Last, Temperatur, VRAM, Takt, Lüfter, Leistung), Netzwerk, Laufwerke
+          - Andocken links/rechts mit reserviertem Bildschirmplatz, Tray-Symbol, Einstellungsfenster, Autostart
+          '@
+          Set-Content -Path notes.md -Value $notes -Encoding utf8
+
+          $files = (Get-ChildItem release/*.exe).FullName
+          gh release create '${{ github.ref_name }}' @files `
+            --title "Sidebar Diagnostics ${{ github.ref_name }}" `
+            --notes-file notes.md `
+            --verify-tag
+          if ($LASTEXITCODE -ne 0) { throw 'Release konnte nicht erstellt werden' }
