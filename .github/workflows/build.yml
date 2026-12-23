@@ -35,22 +35,6 @@ jobs:
           $files | Format-Table Name, Length
           if ($files.Count -ne 1) { throw "Unerwartete Dateien neben der Exe: $($files.Name -join ', ')" }
 
-      # Enthält auch einen echten Durchlauf des Autostarts (Programme-Ordner, Aufgabenplanung).
-      - name: Tests
-        shell: pwsh
-        env:
-          SIDEBAR_TEST_EXE: ${{ github.workspace }}\publish\SidebarDiagnostics.exe
-        run: |
-          dotnet test tests/SidebarDiagnostics.Tests --logger 'console;verbosity=normal' | Tee-Object test.log
-          if ($LASTEXITCODE -ne 0) {
-            $lines = Select-String -Path test.log -Pattern 'error|\[FAIL\]|Assert|Exception|Expected|Actual|Collection:|Not found:|^\s+at Sidebar' | Select-Object -First 60 -ExpandProperty Line
-            $text = ($lines -join "`n").Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
-            Write-Host "::error title=Tests::$text"
-            exit 1
-          }
-          $passed = (Select-String -Path test.log -Pattern '^\s*Passed .*\[' | ForEach-Object { $_.Line.Trim() }) -join '%0A'
-          Write-Host "::notice title=Tests bestanden::$passed"
-
       # Starts the app on the runner's desktop, checks that it keeps running and takes a screenshot.
       - name: Smoke test
         shell: pwsh
@@ -84,3 +68,37 @@ jobs:
           name: screenshot
           path: screenshot/
           if-no-files-found: ignore
+
+  test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Publish
+        run: >
+          dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj
+          -c Release -r win-x64 --self-contained false
+          -p:PublishSingleFile=true
+          -p:DebugType=none
+          -o publish
+
+      # Enthält auch einen echten Durchlauf des Autostarts (Programme-Ordner, Aufgabenplanung).
+      - name: Tests
+        shell: pwsh
+        env:
+          SIDEBAR_TEST_EXE: ${{ github.workspace }}\publish\SidebarDiagnostics.exe
+        run: |
+          dotnet test tests/SidebarDiagnostics.Tests --logger 'console;verbosity=normal' | Tee-Object test.log
+          if ($LASTEXITCODE -ne 0) {
+            $lines = Select-String -Path test.log -Pattern 'error|\[FAIL\]|Assert|Exception|Expected|Actual|Collection:|Not found:|^\s+at Sidebar' | Select-Object -First 60 -ExpandProperty Line
+            $text = ($lines -join "`n").Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Host "::error title=Tests::$text"
+            exit 1
+          }
+          $passed = (Select-String -Path test.log -Pattern '^\s*Passed .*\[' | ForEach-Object { $_.Line.Trim() }) -join '%0A'
+          Write-Host "::notice title=Tests bestanden::$passed"

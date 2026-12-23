@@ -28,6 +28,14 @@ public class SidebarViewTests
         var viewModel = new SidebarViewModel(settings);
         var view = new ItemsControl { ItemsSource = viewModel.Sections };
 
+        // Templates are only applied inside a real window.
+        var window = new Window
+        {
+            Content = view, Width = 250, Height = 1200, Left = -5000, Top = 0,
+            WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false, ShowInTaskbar = false,
+        };
+        window.Show();
+
         viewModel.Apply(Snapshot(SensorState.Loading));
         Assert.Contains("Sensoren werden geladen …", VisibleTexts(view));
 
@@ -64,6 +72,7 @@ public class SidebarViewTests
         Assert.DoesNotContain("Testkarte", texts);
         Assert.DoesNotContain(Format.Temperature(55, false), texts);
 
+        window.Close();
         Assert.Equal("", bindingErrors.ToString());
     });
 
@@ -80,15 +89,8 @@ public class SidebarViewTests
 
     private static List<string> VisibleTexts(FrameworkElement view)
     {
-        // Bindings are resolved by the dispatcher after the first layout and then need a second one.
-        for (int i = 0; i < 2; i++)
-        {
-            view.InvalidateMeasure();
-            view.Measure(new Size(250, double.PositiveInfinity));
-            view.Arrange(new Rect(view.DesiredSize));
-            view.UpdateLayout();
-            view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        }
+        // Lets bindings and layout settle.
+        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
         var texts = new List<string>();
         Collect(view, texts);
