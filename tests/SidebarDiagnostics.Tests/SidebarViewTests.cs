@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SidebarDiagnostics.Models;
 using SidebarDiagnostics.Monitoring;
 using SidebarDiagnostics.ViewModels;
@@ -79,9 +80,16 @@ public class SidebarViewTests
 
     private static List<string> VisibleTexts(FrameworkElement view)
     {
-        view.Measure(new Size(250, double.PositiveInfinity));
-        view.Arrange(new Rect(view.DesiredSize));
-        view.UpdateLayout();
+        // Bindings are resolved by the dispatcher after the first layout and then need a second one.
+        for (int i = 0; i < 2; i++)
+        {
+            view.InvalidateMeasure();
+            view.Measure(new Size(250, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+
         var texts = new List<string>();
         Collect(view, texts);
         return texts;
