@@ -15,12 +15,12 @@ public sealed class SensorService : IDisposable
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly NetworkProbe _network = new();
     private readonly DriveProbe _drives = new();
-    private volatile MonitorConfig _config;
-    private Task? _loop;
-    private Computer? _computer;
     private readonly RetrySchedule _retry = new(TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(1));
     private readonly PawnIoWatcher _pawnIo = new(PawnIoWatcher.IsDriverInstalled);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private volatile MonitorConfig _config;
+    private Task? _loop;
+    private Computer? _computer;
     private string? _lastOpenError;
 
     public SensorService(MonitorConfig config) => _config = config;

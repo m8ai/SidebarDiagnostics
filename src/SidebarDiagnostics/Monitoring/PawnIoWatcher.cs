@@ -1,3 +1,5 @@
+using System.IO;
+using System.Security;
 using Microsoft.Win32;
 
 namespace SidebarDiagnostics.Monitoring;
@@ -56,11 +58,15 @@ internal sealed class PawnIoWatcher(Func<bool> isInstalled)
     /// <summary>Same check as LibreHardwareMonitor's PawnIo.IsInstalled, which only runs once per process.</summary>
     public static bool IsDriverInstalled()
     {
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
-        using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
-        using var key32 = key is null
-            ? Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO")
-            : null;
-        return key is not null || key32 is not null;
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
+            return key is not null;
+        }
+        catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            // Unknown: better no hint than a wrong one.
+            return true;
+        }
     }
 }
