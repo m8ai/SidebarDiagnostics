@@ -18,7 +18,10 @@ public sealed class SensorService : IDisposable
     private volatile MonitorConfig _config;
     private Task? _loop;
     private Computer? _computer;
-    private bool _lhmFailed;
+    private readonly RetrySchedule _retry = new(TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(1));
+    private readonly PawnIoWatcher _pawnIo = new(PawnIoWatcher.IsDriverInstalled);
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private string? _lastOpenError;
 
     public SensorService(MonitorConfig config) => _config = config;
 
@@ -45,15 +48,7 @@ public sealed class SensorService : IDisposable
             // Loop ended with cancellation.
         }
 
-        try
-        {
-            _computer?.Close();
-        }
-        catch (Exception ex)
-        {
-            App.Log($"Sensoren konnten nicht geschlossen werden: {ex.Message}");
-        }
-
+        CloseComputer();
         _cts.Dispose();
         _wake.Dispose();
     }
@@ -122,16 +117,20 @@ public sealed class SensorService : IDisposable
     {
         CpuSnapshot? cpu = null;
         var gpus = new List<GpuSnapshot>();
-        bool hardwareReady = false;
+        var state = SensorState.Loading;
 
         if (includeHardware && (config.Cpu || config.Gpu))
         {
             try
             {
                 var computer = EnsureComputer(config);
-                if (computer is not null)
+                if (computer is null)
                 {
-                    hardwareReady = true;
+                    state = SensorState.Failed;
+                }
+                else
+                {
+                    state = SensorState.Ready;
                     foreach (var hardware in computer.Hardware)
                     {
                         switch (hardware.HardwareType)
@@ -154,24 +153,37 @@ public sealed class SensorService : IDisposable
             }
         }
 
+        bool pawnIoMissing = false;
+        if (cpu is not null)
+        {
+            if (_pawnIo.Update(cpu.Temperature is not null, _clock.Elapsed))
+            {
+                // Opened again on the next pass, this time with the driver.
+                CloseComputer();
+            }
+
+            pawnIoMissing = _pawnIo.IsMissing;
+        }
+
         return new Snapshot(
             cpu,
             gpus,
             config.Memory ? MemoryProbe.Read() : null,
             config.Network ? _network.Read() : null,
             config.Drives ? _drives.Read() : null,
-            hardwareReady);
+            state,
+            pawnIoMissing);
     }
 
     private Computer? EnsureComputer(MonitorConfig config)
     {
-        if (_lhmFailed)
-        {
-            return null;
-        }
-
         if (_computer is null)
         {
+            if (!_retry.IsDue(_clock.Elapsed))
+            {
+                return null;
+            }
+
             try
             {
                 var computer = new Computer
@@ -181,11 +193,18 @@ public sealed class SensorService : IDisposable
                 };
                 computer.Open();
                 _computer = computer;
+                _retry.Succeeded();
+                _lastOpenError = null;
             }
             catch (Exception ex)
             {
-                _lhmFailed = true;
-                App.Log($"Hardware-Sensoren konnten nicht initialisiert werden: {ex}");
+                _retry.Failed(_clock.Elapsed);
+                if (ex.Message != _lastOpenError)
+                {
+                    _lastOpenError = ex.Message;
+                    App.Log($"Hardware-Sensoren konnten nicht initialisiert werden, neuer Versuch folgt: {ex}");
+                }
+
                 return null;
             }
         }
@@ -203,6 +222,20 @@ public sealed class SensorService : IDisposable
         }
 
         return _computer;
+    }
+
+    private void CloseComputer()
+    {
+        try
+        {
+            _computer?.Close();
+        }
+        catch (Exception ex)
+        {
+            App.Log($"Sensoren konnten nicht geschlossen werden: {ex.Message}");
+        }
+
+        _computer = null;
     }
 
     private static void Update(IHardware hardware)
@@ -238,7 +271,8 @@ public sealed class SensorService : IDisposable
         double? load = Value(Find(sensors, SensorType.Load, "CPU Total"))
                        ?? (coreLoads.Length > 0 ? coreLoads.Average() : null);
 
-        double? temperature = Value(Find(sensors, SensorType.Temperature,
+        // Without the PawnIO driver some CPUs (Ryzen) report 0 °C and 0 W instead of no value.
+        double? temperature = Positive(Find(sensors, SensorType.Temperature,
                                   "CPU Package", "Core (Tctl/Tdie)", "Core (Tdie)", "Core (Tctl)", "Core Max", "Core Average", "CPU Cores"))
                               ?? Value(sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature
                                                                    && s.Value is > 0
@@ -253,8 +287,8 @@ public sealed class SensorService : IDisposable
 
         double? clock = coreClocks.Count > 0 ? coreClocks.Average() : null;
 
-        double? power = Value(Find(sensors, SensorType.Power, "CPU Package", "Package"))
-                        ?? Value(sensors.FirstOrDefault(s => s.SensorType == SensorType.Power && s.Value.HasValue));
+        double? power = Positive(Find(sensors, SensorType.Power, "CPU Package", "Package"))
+                        ?? Positive(sensors.FirstOrDefault(s => s.SensorType == SensorType.Power && s.Value is > 0));
 
         return new CpuSnapshot(cpu.Name.Trim(), load, temperature, clock, power, coreLoads);
     }
@@ -314,6 +348,8 @@ public sealed class SensorService : IDisposable
 
         return null;
     }
+
+    private static double? Positive(ISensor? sensor) => Value(sensor) is double value and > 0 ? value : null;
 
     private static double? Value(ISensor? sensor) =>
         sensor?.Value is float value && float.IsFinite(value) ? value : null;

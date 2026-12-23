@@ -13,6 +13,7 @@ public partial class App : Application
 {
     private static readonly object LogLock = new();
 
+    private readonly SemaphoreSlim _autostartLock = new(1, 1);
     private Mutex? _singleInstance;
     private AppSettings _settings = new();
     private SidebarViewModel? _viewModel;
@@ -80,6 +81,12 @@ public partial class App : Application
         _sensors = new SensorService(ToMonitorConfig(_settings));
         _sensors.SnapshotReady += snapshot => Dispatcher.BeginInvoke(() => _viewModel?.Apply(snapshot));
         _sensors.Start();
+
+        _ = RunAutostart(() =>
+        {
+            Autostart.Refresh();
+            return true;
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -131,10 +138,10 @@ public partial class App : Application
         }
 
         _settingsWindow = new SettingsWindow(_settings.Clone());
-        _settingsWindow.Saved += (settings, autostart) =>
+        _settingsWindow.Saved += async (settings, autostart) =>
         {
             ApplySettings(settings);
-            bool ok = autostart ? Autostart.Enable() : Autostart.Disable();
+            bool ok = await RunAutostart(() => autostart ? Autostart.Enable() : Autostart.Disable());
             if (!ok)
             {
                 MessageBox.Show(
@@ -147,6 +154,25 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    /// <summary>Off the UI thread (copying files, schtasks), and never two at once.</summary>
+    private async Task<bool> RunAutostart(Func<bool> action)
+    {
+        await _autostartLock.WaitAsync();
+        try
+        {
+            return await Task.Run(action);
+        }
+        catch (Exception ex)
+        {
+            Log($"Autostart: {ex}");
+            return false;
+        }
+        finally
+        {
+            _autostartLock.Release();
+        }
     }
 
     private void SwitchEdge()

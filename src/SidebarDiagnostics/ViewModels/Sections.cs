@@ -108,6 +108,7 @@ public sealed class CpuSection : SectionViewModel
     private readonly MetricItem _clock;
     private readonly MetricItem _power;
     private readonly CoreLoadsItem _cores;
+    private readonly HintItem _hint = new();
 
     public CpuSection(int historyLength)
         : base("CPU", Icons.Cpu, Palette.Cpu)
@@ -122,22 +123,53 @@ public sealed class CpuSection : SectionViewModel
         Items.Add(_temperature);
         Items.Add(_clock);
         Items.Add(_power);
+        Items.Add(_hint);
         Subtitle = "Sensoren werden geladen …";
     }
 
-    public void Update(CpuSnapshot? cpu, bool hardwareReady, AppSettings settings)
+    public void Update(CpuSnapshot? cpu, SensorState state, bool pawnIoMissing, AppSettings settings)
     {
+        if (state == SensorState.Loading)
+        {
+            return;
+        }
+
         if (cpu is null)
         {
-            if (hardwareReady)
+            // Don't leave old readings standing as if they were current.
+            _load.Update(null, Format.Missing);
+            _cores.Update([], false);
+            _temperature.Update(null, Format.Missing);
+            _clock.Update(null, Format.Missing);
+            _power.Update(null, Format.Missing);
+
+            if (state == SensorState.Failed)
+            {
+                Subtitle = SensorHints.FailedTitle;
+                _hint.Show(SensorHints.FailedText);
+            }
+            else
             {
                 Subtitle = "Keine Sensordaten verfügbar";
+                _hint.Hide();
             }
 
             return;
         }
 
         Subtitle = cpu.Name;
+        if (pawnIoMissing && settings.ShowPawnIoHint)
+        {
+            _hint.Show(
+                "PawnIO ist nicht installiert. Ohne diesen Treiber fehlen Temperatur, Takt und Leistung der CPU.",
+                "pawnio.eu öffnen",
+                "https://pawnio.eu/");
+        }
+        else
+        {
+            _hint.Hide();
+        }
+
         _load.Update(cpu.Load, Format.Percent(cpu.Load));
         _cores.Update(cpu.CoreLoads, settings.ShowCoreLoads);
         _temperature.Update(
@@ -146,6 +178,27 @@ public sealed class CpuSection : SectionViewModel
             severity: TemperatureSeverity(cpu.Temperature, settings.CpuTempWarning, settings.CpuTempCritical));
         _clock.Update(cpu.ClockMhz, Format.Clock(cpu.ClockMhz));
         _power.Update(cpu.PowerWatts, Format.Power(cpu.PowerWatts));
+    }
+}
+
+internal static class SensorHints
+{
+    public const string FailedTitle = "Sensoren nicht verfügbar";
+
+    public const string FailedText =
+        "Die Hardware-Sensoren ließen sich nicht starten. Die App versucht es automatisch weiter. Details stehen in log.txt.";
+}
+
+/// <summary>Stands in for the GPU cards while the sensors cannot be opened.</summary>
+public sealed class GpuUnavailableSection : SectionViewModel
+{
+    public GpuUnavailableSection()
+        : base("GPU", Icons.Gpu, Palette.Gpu)
+    {
+        var hint = new HintItem();
+        hint.Show(SensorHints.FailedText);
+        Items.Add(hint);
+        Subtitle = SensorHints.FailedTitle;
     }
 }
 

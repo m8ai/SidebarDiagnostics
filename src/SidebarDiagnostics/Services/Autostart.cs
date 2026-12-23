@@ -1,30 +1,82 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Security;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SidebarDiagnostics.Services;
 
 /// <summary>
 /// Autostart via the Windows Task Scheduler. A plain "Run" registry entry cannot start an app
 /// that requires administrator rights without a UAC prompt, a scheduled task with
-/// "highest privileges" can.
+/// "highest privileges" can. The task always runs the protected copy made by <see cref="AppInstaller"/>.
 /// </summary>
-public static class Autostart
+internal static class Autostart
 {
     private const string TaskName = "SidebarDiagnostics";
 
-    public static bool IsEnabled() => RunSchtasks("/Query", "/TN", TaskName) == 0;
+    private static readonly string Schtasks = Path.Combine(Environment.SystemDirectory, "schtasks.exe");
 
-    public static bool Enable()
+    public static bool IsEnabled() => RunSchtasks(out _, "/Query", "/TN", TaskName) == 0;
+
+    public static bool Enable() =>
+        Environment.ProcessPath is string exe && Enable(exe, AppInstaller.DefaultDirectory);
+
+    /// <summary>
+    /// Brings an existing autostart up to date: tasks created by version 0.1 still start the exe from
+    /// wherever it was, and a newer version should replace the installed copy.
+    /// </summary>
+    public static void Refresh()
     {
-        string? exe = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exe))
+        string directory = AppInstaller.DefaultDirectory;
+        if (Environment.ProcessPath is not string exe
+            || RunSchtasks(out string task, "/Query", "/TN", TaskName, "/XML") != 0)
         {
-            return false;
+            return;
         }
 
+        bool taskIsProtected = string.Equals(ReadCommand(task), AppInstaller.InstalledExe(directory), StringComparison.OrdinalIgnoreCase);
+        if (!taskIsProtected || IsNewer(exe, AppInstaller.InstalledExe(directory)))
+        {
+            Enable(exe, directory);
+        }
+    }
+
+    internal static bool Enable(string sourceExe, string directory)
+    {
+        string exe = AppInstaller.InstalledExe(directory);
+        try
+        {
+            if (!AppInstaller.IsInstalledCopy(sourceExe, directory) && !AppInstaller.IsUpToDate(sourceExe, directory))
+            {
+                AppInstaller.Install(sourceExe, directory);
+            }
+
+            return CreateTask(exe, directory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            App.Log($"Autostart: {directory} konnte nicht eingerichtet werden: {ex.Message}");
+            return false;
+        }
+    }
+
+    internal static string? ReadCommand(string taskXml)
+    {
+        var match = Regex.Match(taskXml, "<Command>(.*?)</Command>", RegexOptions.Singleline);
+        return match.Success ? WebUtility.HtmlDecode(match.Groups[1].Value).Trim().Trim('"') : null;
+    }
+
+    private static bool IsNewer(string exe, string installedExe) =>
+        File.Exists(installedExe)
+        && Version.TryParse(FileVersionInfo.GetVersionInfo(exe).FileVersion, out var version)
+        && Version.TryParse(FileVersionInfo.GetVersionInfo(installedExe).FileVersion, out var installed)
+        && version > installed;
+
+    private static bool CreateTask(string exe, string directory)
+    {
         string user = WindowsIdentity.GetCurrent().Name;
         string xml = $"""
             <?xml version="1.0" encoding="UTF-16"?>
@@ -68,17 +120,18 @@ public static class Autostart
               <Actions Context="Author">
                 <Exec>
                   <Command>{SecurityElement.Escape(exe)}</Command>
-                  <WorkingDirectory>{SecurityElement.Escape(Path.GetDirectoryName(exe) ?? "")}</WorkingDirectory>
+                  <WorkingDirectory>{SecurityElement.Escape(directory)}</WorkingDirectory>
                 </Exec>
               </Actions>
             </Task>
             """;
 
-        string file = Path.Combine(Path.GetTempPath(), $"SidebarDiagnostics-task-{Guid.NewGuid():N}.xml");
+        // Not in the temp folder: other programs could change the definition before schtasks reads it.
+        string file = Path.Combine(directory, "autostart.xml");
         try
         {
             File.WriteAllText(file, xml, Encoding.Unicode);
-            return RunSchtasks("/Create", "/TN", TaskName, "/XML", file, "/F") == 0;
+            return RunSchtasks(out _, "/Create", "/TN", TaskName, "/XML", file, "/F") == 0;
         }
         finally
         {
@@ -93,13 +146,14 @@ public static class Autostart
         }
     }
 
-    public static bool Disable() => !IsEnabled() || RunSchtasks("/Delete", "/TN", TaskName, "/F") == 0;
+    public static bool Disable() => !IsEnabled() || RunSchtasks(out _, "/Delete", "/TN", TaskName, "/F") == 0;
 
-    private static int RunSchtasks(params string[] args)
+    private static int RunSchtasks(out string output, params string[] args)
     {
+        output = "";
         try
         {
-            var info = new ProcessStartInfo("schtasks.exe")
+            var info = new ProcessStartInfo(Schtasks)
             {
                 CreateNoWindow = true,
                 UseShellExecute = false,
@@ -126,9 +180,10 @@ public static class Autostart
                 return -1;
             }
 
+            output = stdout.Result;
             if (process.ExitCode != 0 && args[0] != "/Query")
             {
-                App.Log($"schtasks {args[0]} fehlgeschlagen ({process.ExitCode}): {stderr.Result.Trim()} {stdout.Result.Trim()}");
+                App.Log($"schtasks {args[0]} fehlgeschlagen ({process.ExitCode}): {stderr.Result.Trim()} {output.Trim()}");
             }
 
             return process.ExitCode;

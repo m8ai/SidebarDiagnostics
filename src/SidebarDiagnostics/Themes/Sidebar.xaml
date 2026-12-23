@@ -88,6 +88,22 @@
         </StackPanel>
     </DataTemplate>
 
+    <DataTemplate DataType="{x:Type vm:HintItem}">
+        <Border Margin="0,4,0,5" Padding="9,7,9,8" CornerRadius="6" Background="#1FF5C518"
+                Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="{Binding Text}" FontSize="11.5" TextWrapping="Wrap"
+                           Foreground="{StaticResource PrimaryTextBrush}" />
+                <TextBlock FontSize="11.5" Margin="0,4,0,0"
+                           Visibility="{Binding LinkText, Converter={StaticResource NotEmptyToVisibility}, FallbackValue=Collapsed}">
+                    <Hyperlink Command="{Binding OpenLink}" Foreground="#F5C518">
+                        <Run Text="{Binding LinkText, Mode=OneWay}" />
+                    </Hyperlink>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
     <!-- Card header shared by all sections -->
     <DataTemplate x:Key="SectionHeader" DataType="{x:Type vm:SectionViewModel}">
         <StackPanel>

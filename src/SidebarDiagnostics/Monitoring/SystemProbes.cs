@@ -27,14 +27,12 @@ internal static class MemoryProbe
 /// </summary>
 internal sealed class NetworkProbe
 {
-    private long _lastReceived = -1;
-    private long _lastSent = -1;
+    private readonly NetworkRateCounter _counter = new();
     private readonly Stopwatch _clock = new();
 
     public NetworkSnapshot? Read()
     {
-        long received = 0;
-        long sent = 0;
+        var counters = new Dictionary<string, AdapterCounters>();
 
         try
         {
@@ -51,8 +49,7 @@ internal sealed class NetworkProbe
             foreach (var nic in withGateway.Count > 0 ? withGateway : candidates)
             {
                 var stats = nic.GetIPStatistics();
-                received += stats.BytesReceived;
-                sent += stats.BytesSent;
+                counters[nic.Id] = new AdapterCounters(stats.BytesReceived, stats.BytesSent);
             }
         }
         catch (NetworkInformationException)
@@ -61,21 +58,8 @@ internal sealed class NetworkProbe
         }
 
         double seconds = _clock.Elapsed.TotalSeconds;
-        bool first = _lastReceived < 0;
-        long deltaReceived = received - _lastReceived;
-        long deltaSent = sent - _lastSent;
-
-        _lastReceived = received;
-        _lastSent = sent;
         _clock.Restart();
-
-        // First sample, adapter change or counter reset: no meaningful rate yet.
-        if (first || seconds <= 0 || deltaReceived < 0 || deltaSent < 0)
-        {
-            return new NetworkSnapshot(0, 0);
-        }
-
-        return new NetworkSnapshot(deltaReceived / seconds, deltaSent / seconds);
+        return _counter.Update(counters, seconds);
     }
 }
 

@@ -13,6 +13,8 @@ public sealed class SidebarViewModel : ObservableObject
     private readonly NetworkSection _network;
     private readonly DrivesSection _drives = new();
     private readonly List<GpuSection> _gpus = [];
+    private readonly GpuUnavailableSection _gpuUnavailable = new();
+    private bool _sensorsFailed;
     private AppSettings _settings;
     private Brush _background = Brushes.Transparent;
 
@@ -56,16 +58,18 @@ public sealed class SidebarViewModel : ObservableObject
     {
         if (_settings.IsEnabled(SectionKeys.Cpu))
         {
-            _cpu.Update(snapshot.Cpu, snapshot.HardwareReady, _settings);
+            _cpu.Update(snapshot.Cpu, snapshot.SensorState, snapshot.PawnIoMissing, _settings);
         }
 
         _memory.Update(snapshot.Memory);
         _network.Update(snapshot.Network);
         _drives.Update(snapshot.Drives);
 
-        if (snapshot.HardwareReady && _settings.IsEnabled(SectionKeys.Gpu))
+        if (snapshot.SensorState != SensorState.Loading && _settings.IsEnabled(SectionKeys.Gpu))
         {
-            bool changed = !snapshot.Gpus.Select(g => g.Id).SequenceEqual(_gpus.Select(g => g.Id));
+            bool failed = snapshot.SensorState == SensorState.Failed;
+            bool changed = failed != _sensorsFailed || !snapshot.Gpus.Select(g => g.Id).SequenceEqual(_gpus.Select(g => g.Id));
+            _sensorsFailed = failed;
             if (changed)
             {
                 var previous = _gpus.ToDictionary(g => g.Id);
@@ -122,6 +126,11 @@ public sealed class SidebarViewModel : ObservableObject
                     break;
                 case SectionKeys.Gpu:
                     desired.AddRange(_gpus);
+                    if (_sensorsFailed)
+                    {
+                        desired.Add(_gpuUnavailable);
+                    }
+
                     break;
                 case SectionKeys.Network:
                     desired.Add(_network);

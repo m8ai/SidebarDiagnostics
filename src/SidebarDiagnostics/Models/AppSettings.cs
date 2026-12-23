@@ -70,6 +70,9 @@ public sealed class AppSettings
 
     public bool ShowCoreLoads { get; set; } = true;
 
+    /// <summary>Show a hint in the CPU card while the PawnIO driver is missing.</summary>
+    public bool ShowPawnIoHint { get; set; } = true;
+
     public double CpuTempWarning { get; set; } = 75;
 
     public double CpuTempCritical { get; set; } = 90;

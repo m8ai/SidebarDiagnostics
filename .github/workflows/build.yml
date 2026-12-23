@@ -24,9 +24,30 @@ jobs:
           dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj
           -c Release -r win-x64 --self-contained false
           -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=none
           -o publish
+
+      # Alles muss in der Exe stecken: native Dateien würden sonst fehlen oder in den Temp-Ordner entpackt.
+      - name: Check publish output
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem publish -Recurse -File)
+          $files | Format-Table Name, Length
+          if ($files.Count -ne 1) { throw "Unerwartete Dateien neben der Exe: $($files.Name -join ', ')" }
+
+      # Enthält auch einen echten Durchlauf des Autostarts (Programme-Ordner, Aufgabenplanung).
+      - name: Tests
+        shell: pwsh
+        env:
+          SIDEBAR_TEST_EXE: ${{ github.workspace }}\publish\SidebarDiagnostics.exe
+        run: |
+          dotnet test tests/SidebarDiagnostics.Tests --logger 'console;verbosity=normal' | Tee-Object test.log
+          if ($LASTEXITCODE -ne 0) {
+            $lines = Select-String -Path test.log -Pattern 'error|\[FAIL\]|Assert|Exception|Expected|Actual|^\s+at Sidebar' | Select-Object -First 60 -ExpandProperty Line
+            $text = ($lines -join "`n").Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Host "::error title=Tests::$text"
+            exit 1
+          }
 
       # Starts the app on the runner's desktop, checks that it keeps running and takes a screenshot.
       - name: Smoke test

@@ -15,13 +15,13 @@ Die Leiste dockt links oder rechts an und reserviert auf Wunsch Bildschirmplatz 
 
 - Windows 10 oder 11 (x64)
 - [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) (zum Bauen: .NET 11 SDK)
-- Für **CPU-Temperaturen**: den Treiber [PawnIO](https://pawnio.eu/) installieren. Ohne ihn fehlen die CPU-Temperaturen, alles andere funktioniert.
+- Für **CPU-Temperatur, -Takt und -Leistung**: den Treiber [PawnIO](https://pawnio.eu/) installieren. Ohne ihn fehlen diese Werte (die App weist darauf hin), alles andere funktioniert. Nach der Installation erscheinen sie ohne Neustart der App.
 
 Die App startet mit Administratorrechten, weil die Hardware-Sensoren das verlangen.
 
 ## Download
 
-Fertige Exe-Dateien gibt es unter [Releases](https://github.com/m8ai/SidebarDiagnostics/releases): eine kleine Variante (braucht die .NET 11 Desktop Runtime) und eine eigenständige Variante ohne .NET-Installation.
+Fertige Downloads gibt es unter [Releases](https://github.com/m8ai/SidebarDiagnostics/releases): eine einzelne kleine Exe (braucht die .NET 11 Desktop Runtime) und ein Zip mit allem, was ohne .NET-Installation nötig ist.
 
 ## Bauen und starten
 
@@ -38,7 +38,7 @@ dotnet run --project src/SidebarDiagnostics
 Eine einzelne `.exe` erzeugen:
 
 ```powershell
-dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+dotnet publish src/SidebarDiagnostics/SidebarDiagnostics.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
 Jeder Push baut außerdem über GitHub Actions eine fertige `.exe` (Artefakt `SidebarDiagnostics-win-x64`).
@@ -53,7 +53,17 @@ Ein neues Release entsteht über **Actions → Release → Run workflow** (Versi
 
 Einstellungen (`settings.json`) und Protokoll (`log.txt`) liegen in `%APPDATA%\SidebarDiagnostics`.
 
-Der Autostart läuft über die Windows-Aufgabenplanung (Aufgabe „SidebarDiagnostics“), weil nur so eine App mit Administratorrechten ohne UAC-Abfrage bei der Anmeldung starten kann.
+Der Autostart läuft über die Windows-Aufgabenplanung (Aufgabe „SidebarDiagnostics“), weil nur so eine App mit Administratorrechten ohne UAC-Abfrage bei der Anmeldung starten kann. Beim Einschalten kopiert sich die App nach `C:\Program Files\SidebarDiagnostics`, und die Aufgabe startet diese Kopie. So kann kein Programm ohne Administratorrechte die Exe austauschen.
+
+Zum Aktualisieren die laufende App über das Tray-Symbol beenden und die neue Version einmal starten; sie ersetzt die Kopie. Zum Entfernen den Autostart ausschalten und den Ordner löschen.
+
+## Tests
+
+```powershell
+dotnet test tests/SidebarDiagnostics.Tests
+```
+
+Der Test für den echten Autostart (Programme-Ordner, Aufgabenplanung) läuft nur auf GitHub Actions.
 
 ## Aufbau
 

@@ -194,6 +194,9 @@
                 <!-- System -->
                 <TextBlock Text="System" Style="{StaticResource Heading}" />
                 <CheckBox Content="Mit Windows starten" IsChecked="{Binding Autostart}" />
+                <TextBlock Margin="28,0,0,8" Opacity="0.7" TextWrapping="Wrap"
+                           Text="Die App wird dafür in den Programme-Ordner kopiert, damit andere Programme sie nicht austauschen können." />
+                <CheckBox Content="Hinweis anzeigen, wenn PawnIO fehlt" IsChecked="{Binding Settings.ShowPawnIoHint}" />
                 <TextBlock Margin="0,10,0,0" Opacity="0.7" TextWrapping="Wrap">
                     <Run Text="Einstellungen und Protokoll liegen in" />
                     <Hyperlink Click="OnOpenFolder"><Run Text="%APPDATA%\SidebarDiagnostics" /></Hyperlink><Run Text="." />

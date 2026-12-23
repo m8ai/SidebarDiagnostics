@@ -36,25 +36,27 @@ jobs:
           $version = $env:TAG.TrimStart('v')
           $project = 'src/SidebarDiagnostics/SidebarDiagnostics.csproj'
           $common = @('-c', 'Release', '-r', 'win-x64', "-p:Version=$version",
-                      '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:DebugType=none')
+                      '-p:DebugType=none')
 
           # Klein, braucht die .NET 11 Desktop Runtime.
-          dotnet publish $project @common --self-contained false -o out/runtime
+          dotnet publish $project @common --self-contained false -p:PublishSingleFile=true -o out/runtime
           if ($LASTEXITCODE -ne 0) { throw 'Publish (runtime) fehlgeschlagen' }
+          if (@(Get-ChildItem out/runtime -Recurse -File).Count -ne 1) { throw 'Unerwartete Dateien neben der Exe' }
 
-          # Größer, läuft ohne installiertes .NET. WPF enthält eine C++/CLI-Bibliothek (DirectWriteForwarder),
-          # die nicht direkt aus dem Bundle geladen werden kann, daher wird beim ersten Start alles entpackt.
-          dotnet publish $project @common --self-contained true -p:EnableCompressionInSingleFile=true -p:IncludeAllContentForSelfExtract=true -o out/standalone
+          # Größer, läuft ohne installiertes .NET. Als Ordner statt als einzelne Exe: Diese müsste sich bei jedem
+          # Benutzer in den Temp-Ordner entpacken, und dort könnte jedes Programm die Dateien der mit
+          # Administratorrechten laufenden App austauschen.
+          dotnet publish $project @common --self-contained true -o out/standalone/SidebarDiagnostics
           if ($LASTEXITCODE -ne 0) { throw 'Publish (standalone) fehlgeschlagen' }
 
           New-Item -ItemType Directory -Force release | Out-Null
           Copy-Item out/runtime/SidebarDiagnostics.exe release/SidebarDiagnostics-win-x64.exe
-          Copy-Item out/standalone/SidebarDiagnostics.exe release/SidebarDiagnostics-win-x64-standalone.exe
+          Compress-Archive out/standalone/SidebarDiagnostics release/SidebarDiagnostics-win-x64-standalone.zip
           Get-ChildItem release | Format-Table Name, Length
 
       - name: Smoke test
         shell: pwsh
-        run: .github/scripts/smoke-test.ps1 -Exe (Get-ChildItem release/*.exe).FullName
+        run: .github/scripts/smoke-test.ps1 -Exe (Resolve-Path release/SidebarDiagnostics-win-x64.exe, out/standalone/SidebarDiagnostics/SidebarDiagnostics.exe).Path
 
       - name: Create release
         shell: pwsh
@@ -69,11 +71,11 @@ jobs:
           | Datei | Hinweis |
           |---|---|
           | `SidebarDiagnostics-win-x64.exe` | klein, braucht die [.NET 11 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) |
-          | `SidebarDiagnostics-win-x64-standalone.exe` | größer, läuft ohne installiertes .NET |
+          | `SidebarDiagnostics-win-x64-standalone.zip` | größer, läuft ohne installiertes .NET; entpacken und `SidebarDiagnostics.exe` starten |
 
-          Die Exe einfach starten, eine Installation gibt es nicht. Die App fragt nach Administratorrechten, weil die Hardware-Sensoren das verlangen.
+          Eine Installation ist nicht nötig. Die App fragt nach Administratorrechten, weil die Hardware-Sensoren das verlangen.
 
-          Für **CPU-Temperaturen** wird der Treiber [PawnIO](https://pawnio.eu/) benötigt. Ohne ihn fehlen nur die CPU-Temperaturen.
+          Für **CPU-Temperatur**, CPU-Takt und CPU-Leistung wird der Treiber [PawnIO](https://pawnio.eu/) benötigt. Alles andere funktioniert ohne ihn.
 
           ## Inhalt
 
@@ -82,7 +84,7 @@ jobs:
           '@
           Set-Content -Path notes.md -Value $notes -Encoding utf8
 
-          $files = (Get-ChildItem release/*.exe).FullName
+          $files = (Get-ChildItem release).FullName
           # Bei einem Tag-Push existiert der Tag schon; beim manuellen Start legt gh ihn auf diesem Commit an.
           $tagArgs = if ('${{ github.event_name }}' -eq 'push') { @('--verify-tag') } else { @('--target', $env:GITHUB_SHA) }
           gh release create $env:TAG @files `

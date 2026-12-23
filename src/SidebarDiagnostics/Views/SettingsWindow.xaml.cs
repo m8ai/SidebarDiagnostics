@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using SidebarDiagnostics.Models;
@@ -58,6 +57,6 @@ public partial class SettingsWindow : Window
     private void OnOpenFolder(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(SettingsStore.Directory);
-        Process.Start(new ProcessStartInfo("explorer.exe", SettingsStore.Directory) { UseShellExecute = true });
+        Services.Shell.Open(SettingsStore.Directory);
     }
 }

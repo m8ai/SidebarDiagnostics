@@ -25,6 +25,13 @@
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <!-- Dependency of LibreHardwareMonitorLib, only used on Linux. Native files inside a single-file exe would be
+         unpacked to the user's temp folder, where any program could replace them. -->
+    <PackageReference Include="Mono.Posix.NETStandard" Version="1.0.0" ExcludeAssets="native" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SidebarDiagnostics.Tests" />
   </ItemGroup>
 
   <ItemGroup>

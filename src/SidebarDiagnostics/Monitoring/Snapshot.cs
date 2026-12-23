@@ -35,10 +35,21 @@ public sealed record DriveSnapshot(string Name, string Label, long TotalBytes, l
     public double UsedFraction => TotalBytes > 0 ? (TotalBytes - FreeBytes) / (double)TotalBytes : 0;
 }
 
+public enum SensorState
+{
+    /// <summary>The hardware sensors have not been read yet.</summary>
+    Loading,
+    Ready,
+
+    /// <summary>The hardware sensors could not be opened; the service keeps trying.</summary>
+    Failed,
+}
+
 public sealed record Snapshot(
     CpuSnapshot? Cpu,
     IReadOnlyList<GpuSnapshot> Gpus,
     MemorySnapshot? Memory,
     NetworkSnapshot? Network,
     IReadOnlyList<DriveSnapshot>? Drives,
-    bool HardwareReady);
+    SensorState SensorState,
+    bool PawnIoMissing);

@@ -1,4 +1,6 @@
+using System.Windows.Input;
 using System.Windows.Media;
+using SidebarDiagnostics.Services;
 
 namespace SidebarDiagnostics.ViewModels;
 
@@ -168,6 +170,57 @@ public sealed class BarItem : SidebarItem
         ValueText = text;
         Detail = detail;
         Severity = severity;
+    }
+}
+
+/// <summary>A message inside a section card, optionally with a link.</summary>
+public sealed class HintItem : SidebarItem
+{
+    private string? _text;
+    private string? _linkText;
+    private string? _url;
+
+    public HintItem() => OpenLink = new LinkCommand(this);
+
+    public string? Text
+    {
+        get => _text;
+        private set => Set(ref _text, value);
+    }
+
+    public string? LinkText
+    {
+        get => _linkText;
+        private set => Set(ref _linkText, value);
+    }
+
+    public ICommand OpenLink { get; }
+
+    public void Show(string text, string? linkText = null, string? url = null)
+    {
+        Text = text;
+        LinkText = linkText;
+        _url = url;
+        IsAvailable = true;
+    }
+
+    private sealed class LinkCommand(HintItem owner) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter)
+        {
+            if (owner._url is string url)
+            {
+                Shell.Open(url);
+            }
+        }
     }
 }
 
