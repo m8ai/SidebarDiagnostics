@@ -12,7 +12,7 @@
     <AssemblyName>SidebarDiagnostics</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Sidebar Diagnostics</Product>
     <Description>Schlanke Hardware-Seitenleiste für den Windows-Desktop.</Description>
     <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>

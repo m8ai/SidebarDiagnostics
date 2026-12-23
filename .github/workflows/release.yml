@@ -82,6 +82,9 @@ jobs:
           - Uhrzeit, CPU (Last, Last je Kern, Temperatur, Takt, Leistung), RAM, GPU (je Karte: Last, Temperatur, VRAM, Takt, Lüfter, Leistung), Netzwerk, Laufwerke
           - Andocken links/rechts mit reserviertem Bildschirmplatz, Tray-Symbol, Einstellungsfenster, Autostart
           '@
+          $pattern = '(?ms)^## ' + [regex]::Escape($env:TAG) + '\s*\n(.*?)(?=^## |\z)'
+          $changes = [regex]::Match((Get-Content CHANGELOG.md -Raw -Encoding utf8), $pattern).Groups[1].Value.Trim()
+          if ($changes) { $notes = $notes.Replace('## Download', "## Neu in $env:TAG`n`n$changes`n`n## Download") }
           Set-Content -Path notes.md -Value $notes -Encoding utf8
 
           $files = (Get-ChildItem release).FullName

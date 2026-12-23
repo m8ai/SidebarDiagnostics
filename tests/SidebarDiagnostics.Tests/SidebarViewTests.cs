@@ -41,11 +41,12 @@ public class SidebarViewTests
 
         // Sensors cannot be opened: both cards say so.
         viewModel.Apply(Snapshot(SensorState.Failed));
-        Assert.Equal(2, VisibleTexts(view).Count(t => t == SensorHints.FailedText));
+        var texts = VisibleTexts(view);
+        Assert.True(texts.Count(t => t == SensorHints.FailedText) == 2, "Expected 2 hints, visible: " + string.Join(" | ", texts));
 
         // Recovered, but the driver is missing.
         viewModel.Apply(Snapshot(SensorState.Ready, Cpu(null), pawnIoMissing: true));
-        var texts = VisibleTexts(view);
+        texts = VisibleTexts(view);
         Assert.DoesNotContain(SensorHints.FailedText, texts);
         Assert.Contains(texts, t => t.StartsWith("PawnIO ist nicht installiert", StringComparison.Ordinal));
         Assert.Contains("pawnio.eu öffnen", texts);
@@ -89,8 +90,13 @@ public class SidebarViewTests
 
     private static List<string> VisibleTexts(FrameworkElement view)
     {
-        // Lets bindings and layout settle.
-        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        // Pending bindings first, then layout; new rows only bind once they have been created by a layout pass.
+        // WPF would run the layout with the next frame, which an idle dispatcher does not wait for.
+        for (int i = 0; i < 3; i++)
+        {
+            view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            view.UpdateLayout();
+        }
 
         var texts = new List<string>();
         Collect(view, texts);
