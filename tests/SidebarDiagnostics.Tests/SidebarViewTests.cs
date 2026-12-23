@@ -22,7 +22,13 @@ public class SidebarViewTests
         PresentationTraceSources.DataBindingSource.Listeners.Add(new TextWriterTraceListener(bindingErrors));
         PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
 
-        new App().InitializeComponent();
+        // Not the real App class: it would start the whole app as soon as the dispatcher runs.
+        var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        application.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/SidebarDiagnostics;component/Themes/Sidebar.xaml"),
+        });
+
         var settings = new AppSettings();
         settings.Normalize();
         var viewModel = new SidebarViewModel(settings);
